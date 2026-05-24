@@ -1,6 +1,6 @@
 <!-- docs/PRD.md -->
 
-# Product Requirements Document: General Telegram Bot Platform
+# Product Requirements Document: Telegram Weather Forecast Bot
 
 ## Related Documents
 
@@ -16,43 +16,44 @@
 
 ## 1. Product Summary
 
-Build a reusable Telegram bot platform that supports:
+Build a Telegram weather forecast bot that allows users to register the bot in Telegram and request weather forecasts using the `/weather` command with optional arguments.
 
-- Telegram Bot API webhook processing
-- Python backend APIs
-- Telegram Mini App frontend
-- PostgreSQL persistence
-- File storage
-- Secure runtime configuration
-- Production deployment on a headless Linux server
+The bot should:
 
-The system should be suitable as a foundation for future Telegram bot applications.
+- accept Telegram Bot API webhook updates
+- resolve weather lookup location from command arguments, saved preferences, or shared Telegram location
+- fetch current and forecast weather data from a configurable public weather API provider
+- return concise, useful forecast responses inside Telegram chat
+- persist only the user and preference data needed for the experience
+
+The initial product is backend-first. Telegram Mini App / frontend functionality is out of scope for the MVP.
 
 ## 2. Goals
 
 ### 2.1 Primary Goals
 
 - Provide a working Telegram bot connected through HTTPS webhooks.
-- Support basic bot commands.
-- Provide a Telegram Mini App UI.
-- Persist users, sessions, update metadata, and application state.
+- Support `/weather` with optional arguments.
+- Resolve forecast location from command input, saved preferences, or Telegram location sharing.
+- Integrate with a public weather API provider.
+- Persist users and weather-related preferences needed for repeat use.
 - Provide a repository structure suitable for human and AI-assisted development.
 - Support deployment to Ubuntu 22.04 using Apache2 and Let’s Encrypt.
 - Keep secrets outside source control.
 
 ### 2.2 Secondary Goals
 
-- Support local and S3-compatible file storage.
 - Add structured logging.
 - Add monitoring hooks.
 - Prepare for future admin tooling.
 - Prepare for AWS deployment.
+- Prepare for future UI enhancements, if needed.
 
 ## 3. Users
 
 ### 3.1 Telegram End User
 
-A Telegram user who interacts with the bot through commands, messages, buttons, and the Mini App.
+A Telegram user who interacts with the bot through commands, messages, and optional location sharing.
 
 ### 3.2 Application Administrator
 
@@ -68,9 +69,8 @@ A human or AI development agent extending the codebase using repository document
 - The backend receives updates using Telegram webhooks.
 - A public HTTPS endpoint is available.
 - PostgreSQL is available to the backend.
-- Frontend assets are served over HTTPS.
+- A public weather API provider is available.
 - Python is used for backend code.
-- TypeScript is used for frontend code.
 - Git is used for source control.
 
 ## 5. Functional Requirements
@@ -118,8 +118,8 @@ A human or AI development agent extending the codebase using repository document
 | Command | Behavior |
 |---|---|
 | `/start` | Creates or updates user record and returns welcome message |
-| `/help` | Returns available commands and Mini App instructions |
-| `/status` | Returns basic status information |
+| `/help` | Returns available commands, weather usage, and location guidance |
+| `/weather` | Returns a weather forecast for the requested or saved location |
 
 #### Requirements
 
@@ -127,40 +127,32 @@ A human or AI development agent extending the codebase using repository document
 - Command handlers must be testable independently.
 - Unknown commands must receive a clear fallback response.
 - Telegram user identity must be persisted or updated where appropriate.
+- `/weather` must support optional arguments such as a city name, coordinates, or a request to use the user's shared or saved location.
+- When location is missing or ambiguous, the bot must ask the user to clarify or share location.
 
 #### Acceptance Criteria
 
-- `/start`, `/help`, and unknown command fallback work.
+- `/start`, `/help`, `/weather`, and unknown command fallback work.
 - User record is created or updated in PostgreSQL.
 - Command handlers have unit tests.
 
-### 5.4 Telegram Mini App
+### 5.4 Weather Lookup and Forecast Delivery
 
 #### Requirements
 
-- Frontend must be written in TypeScript.
-- Frontend must be served over HTTPS in production.
-- Frontend must initialize Telegram Web Apps SDK.
-- Backend must validate Mini App `initData`.
-- Mini App must provide a minimal home screen.
-- Bot must provide a way to open the Mini App.
-
-#### Initial UI
-
-The first screen should show:
-
-- Application name
-- Telegram user data, if available
-- Backend connectivity status
-- Basic session state
-- Example authenticated backend action
+- `/weather` must resolve a forecast location from optional command arguments, saved preferences, or Telegram-provided location data.
+- The bot must integrate with a configurable public weather API provider.
+- The bot must handle provider timeouts, invalid responses, and missing forecast data gracefully.
+- Forecast responses must be concise, readable, and suitable for Telegram chat.
+- The bot should support at minimum current conditions and a short forecast summary.
+- If the user has not provided a location, the bot must prompt for a city name or Telegram location sharing.
 
 #### Acceptance Criteria
 
-- Mini App opens inside Telegram.
-- Mini App can call backend API.
-- Backend rejects invalid or missing Telegram auth data.
-- Valid Mini App user data maps to a persisted user record.
+- `/weather` returns a useful forecast for a valid location input.
+- `/weather` can reuse a saved location when no argument is provided.
+- Missing or invalid location input produces a clear user-facing prompt.
+- Weather provider failures are reported without exposing internal details.
 
 ### 5.5 Backend API
 
@@ -171,8 +163,8 @@ The first screen should show:
 | `GET /health` | Process liveness |
 | `GET /ready` | Dependency readiness |
 | `POST /telegram/webhook` | Telegram update receiver |
-| `GET /api/me` | Current Mini App user/session |
-| `POST /api/example-action` | Example authenticated frontend action |
+| `GET /api/me` | Current user/profile data for bot-related sessions |
+| `POST /api/weather/lookup` | Internal weather lookup endpoint or service adapter |
 
 #### Requirements
 
@@ -180,12 +172,13 @@ The first screen should show:
 - API must separate transport logic from business logic.
 - API must expose health and readiness endpoints.
 - API must document endpoints through OpenAPI if FastAPI is used.
+- Weather provider access should be encapsulated behind a service boundary.
 
 #### Acceptance Criteria
 
 - `/health` works without database dependency.
 - `/ready` verifies required dependencies.
-- Authenticated Mini App endpoints reject unauthenticated requests.
+- Bot-related endpoints reject unauthenticated requests where applicable.
 - API schemas are typed.
 
 ### 5.6 Persistence
@@ -198,8 +191,8 @@ The first screen should show:
 | Chat | Telegram chat metadata |
 | Session | Bot or Mini App session state |
 | UpdateLog | Incoming Telegram update metadata |
-| FileObject | Stored file metadata |
 | AuditLog | Security and administrative events |
+| UserLocation | Saved user location or weather preference |
 
 #### Requirements
 
@@ -209,15 +202,19 @@ The first screen should show:
 - Store UTC timestamps.
 - Avoid unnecessary personal data.
 - Store raw Telegram updates only if explicitly enabled.
+- Store only the minimum location data required to serve weather requests.
 
 #### Acceptance Criteria
 
 - Schema is created through migrations.
 - `/start` persists user data.
+- `/weather` can persist or reuse a user preference for location when appropriate.
 - Update metadata is persisted where configured.
 - Tests can run against an isolated test database.
 
 ### 5.7 File Storage
+
+File storage is optional and not required for the weather bot MVP.
 
 #### Requirements
 
@@ -254,10 +251,14 @@ BOT_WEBHOOK_SECRET=
 
 DATABASE_URL=
 
-FRONTEND_PUBLIC_URL=
-
 FILE_STORAGE_PROVIDER=
 LOCAL_FILE_STORAGE_PATH=
+
+WEATHER_PROVIDER=
+WEATHER_API_KEY=
+WEATHER_API_BASE_URL=
+DEFAULT_WEATHER_UNITS=
+DEFAULT_WEATHER_LANGUAGE=
 
 AWS_REGION=
 S3_BUCKET=
@@ -270,6 +271,7 @@ LOG_LEVEL=
 - Missing critical configuration fails fast.
 - `.env.example` contains all required variables.
 - Secret values are masked in logs.
+- Weather provider configuration is validated at startup.
 
 ### 5.9 Logging
 
@@ -279,6 +281,7 @@ LOG_LEVEL=
 - Include request or correlation IDs where practical.
 - Log webhook processing metadata.
 - Log command handling results.
+- Log weather lookup results and provider failures at an appropriate level.
 - Log errors with stack traces.
 - Never log secrets.
 
@@ -297,6 +300,7 @@ LOG_LEVEL=
 - Track startup and shutdown.
 - Track database availability.
 - Track webhook failures.
+- Track weather provider availability where practical.
 
 #### Acceptance Criteria
 
@@ -329,10 +333,10 @@ At minimum:
 
 - HTTPS in production
 - Webhook secret validation
-- Mini App authentication validation
 - Secrets outside git
 - Input validation
 - Least-privilege credentials
+- Weather API request timeouts and graceful degradation
 
 ### 6.2 Reliability
 
@@ -345,7 +349,6 @@ At minimum:
 
 - Use typed models.
 - Keep business logic separate from transport logic.
-- Keep frontend and backend independently buildable.
 - Use migrations for database changes.
 - Include automated tests.
 
@@ -368,7 +371,6 @@ Deliverables:
 
 - Repository structure
 - FastAPI skeleton
-- TypeScript frontend skeleton
 - `.env.example`
 - Docker Compose
 - Basic README
@@ -389,12 +391,14 @@ Deliverables:
 - Command dispatcher
 - `/start`
 - `/help`
+- `/weather`
 - Webhook registration script or documented command
 
 Acceptance criteria:
 
 - Telegram can call webhook.
 - `/start` returns response.
+- `/weather` returns a forecast response.
 - Unknown command fallback works.
 - Basic tests pass.
 
@@ -405,29 +409,29 @@ Deliverables:
 - Database connection layer
 - Alembic migrations
 - User, Chat, Session, UpdateLog tables
+- UserLocation or preference storage
 - Repository layer
 
 Acceptance criteria:
 
 - `/start` creates or updates user.
+- `/weather` can persist a preferred location when applicable.
 - Migration applies cleanly.
 - Repository tests pass.
 
-### 7.4 Milestone 4: Mini App MVP
+### 7.4 Milestone 4: Weather Provider Integration
 
 Deliverables:
 
-- Mini App frontend shell
-- Telegram SDK integration
-- Mini App auth validation
-- `/api/me`
-- Bot entry point to open Mini App
+- Weather provider adapter/service
+- Forecast parsing and formatting logic
+- Provider error handling and fallback behavior
 
 Acceptance criteria:
 
-- Mini App opens inside Telegram.
-- Frontend can call backend.
-- Backend validates Telegram `initData`.
+- Bot can retrieve a forecast from the configured provider.
+- Provider failures are handled gracefully.
+- Weather lookup logic has automated tests.
 
 ### 7.5 Milestone 5: Deployment Baseline
 
@@ -458,7 +462,7 @@ Deliverables:
 
 Acceptance criteria:
 
-- Test file can be saved and retrieved.
+- Test file can be saved and retrieved, if storage is retained for future needs.
 - Storage provider is configurable.
 - Readiness detects dependency issues.
 
@@ -467,10 +471,9 @@ Acceptance criteria:
 Initial platform is complete when:
 
 - Telegram webhook works over HTTPS.
-- `/start` and `/help` work.
-- PostgreSQL persistence works.
-- Mini App opens inside Telegram.
-- Mini App authentication is validated server-side.
+- `/start`, `/help`, and `/weather` work.
+- PostgreSQL persistence works for users and weather preferences.
+- Weather forecasts are retrieved from the configured provider.
 - Local development is documented.
 - Deployment is documented.
 - Secrets are not committed.
@@ -484,9 +487,9 @@ Initial platform is complete when:
 | Python bot framework | Direct Bot API client or thin framework wrapper |
 | Backend framework | FastAPI |
 | ORM | SQLAlchemy 2.x or SQLModel |
-| Frontend framework | Vite + TypeScript |
 | Deployment mode | systemd first, containers later if needed |
-| File storage | Local development, S3 production |
+| Weather provider | Configurable public API provider |
+| File storage | Optional, local development, S3 production if needed later |
 | Secrets | `.env` locally, managed secrets in production |
 | Admin UI | Defer until MVP is stable |
 
@@ -496,6 +499,7 @@ When implementing this PRD:
 
 - Generate small, testable modules.
 - Do not mix Telegram transport code with business logic.
+- Keep weather-provider integration isolated and configurable.
 - Do not hardcode tokens, URLs, or credentials.
 - Use environment configuration.
 - Add tests with each major feature.
