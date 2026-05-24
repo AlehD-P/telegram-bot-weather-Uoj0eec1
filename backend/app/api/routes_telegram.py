@@ -4,6 +4,7 @@ from fastapi import APIRouter, Header, HTTPException, status
 
 from app.bot.dispatcher import Dispatcher
 from app.bot.schemas import TelegramUpdate
+from app.services.bot_service import BotService
 
 router = APIRouter(prefix="/telegram", tags=["telegram"])
 
@@ -19,6 +20,6 @@ def webhook(
     x_telegram_bot_api_secret_token: str | None = Header(default=None),
 ) -> dict[str, object]:
     _validate_secret(x_telegram_bot_api_secret_token)
-    dispatcher = Dispatcher()
-    response_text = dispatcher.dispatch(update)
+    bot_service = BotService()
+    response_text = bot_service.handle_update(update)
     return {"status": "success", "data": {"response": response_text}}

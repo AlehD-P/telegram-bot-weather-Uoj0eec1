@@ -27,6 +27,16 @@ def upgrade() -> None:
     op.create_index("ix_users_telegram_user_id", "users", ["telegram_user_id"], unique=True)
 
     op.create_table(
+        "user_locations",
+        sa.Column("id", sa.Integer(), primary_key=True),
+        sa.Column("user_id", sa.Integer(), sa.ForeignKey("users.id"), nullable=False),
+        sa.Column("label", sa.String(length=255), nullable=True),
+        sa.Column("latitude", sa.String(length=32), nullable=False),
+        sa.Column("longitude", sa.String(length=32), nullable=False),
+    )
+    op.create_index("ix_user_locations_user_id", "user_locations", ["user_id"])
+
+    op.create_table(
         "chats",
         sa.Column("id", sa.Integer(), primary_key=True),
         sa.Column("telegram_chat_id", sa.BigInteger(), nullable=False),
@@ -62,6 +72,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table("audit_logs")
+    op.drop_index("ix_user_locations_user_id", table_name="user_locations")
+    op.drop_table("user_locations")
     op.drop_index("ix_file_objects_storage_key", table_name="file_objects")
     op.drop_table("file_objects")
     op.drop_table("update_logs")

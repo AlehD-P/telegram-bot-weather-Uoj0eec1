@@ -17,14 +17,18 @@ class Settings(BaseSettings):
     bot_token: str = Field(default="", alias="BOT_TOKEN")
     bot_webhook_secret: str = Field(default="", alias="BOT_WEBHOOK_SECRET")
     database_url: str = Field(default="sqlite+pysqlite:///./telegram_bot.db", alias="DATABASE_URL")
-    frontend_public_url: str = Field(default="http://localhost:5173", alias="FRONTEND_PUBLIC_URL")
     file_storage_provider: str = Field(default="local", alias="FILE_STORAGE_PROVIDER")
     local_file_storage_path: str = Field(default="./storage", alias="LOCAL_FILE_STORAGE_PATH")
+    weather_provider: str = Field(default="open-meteo", alias="WEATHER_PROVIDER")
+    weather_api_key: str = Field(default="", alias="WEATHER_API_KEY")
+    weather_api_base_url: str = Field(default="https://api.open-meteo.com", alias="WEATHER_API_BASE_URL")
+    default_weather_units: str = Field(default="metric", alias="DEFAULT_WEATHER_UNITS")
+    default_weather_language: str = Field(default="en", alias="DEFAULT_WEATHER_LANGUAGE")
     aws_region: str = Field(default="", alias="AWS_REGION")
     s3_bucket: str = Field(default="", alias="S3_BUCKET")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
-    @field_validator("app_public_base_url", "frontend_public_url")
+    @field_validator("app_public_base_url")
     @classmethod
     def _strip_trailing_slash(cls, value: str) -> str:
         return value.rstrip("/")
@@ -37,7 +41,15 @@ class Settings(BaseSettings):
             raise ValueError(f"file_storage_provider must be one of {sorted(allowed)}")
         return value
 
-    @field_validator("bot_token", "bot_webhook_secret", "database_url", "frontend_public_url")
+    @field_validator("weather_provider")
+    @classmethod
+    def _validate_weather_provider(cls, value: str) -> str:
+        allowed = {"open-meteo", "openweather"}
+        if value not in allowed:
+            raise ValueError(f"weather_provider must be one of {sorted(allowed)}")
+        return value
+
+    @field_validator("bot_token", "bot_webhook_secret", "database_url")
     @classmethod
     def _ensure_required_in_production(cls, value: str, info):
         settings = info.data

@@ -24,6 +24,7 @@ class TelegramMessage(BaseModel):
     chat: TelegramChat
     text: str | None = None
     from_user: TelegramUser | None = Field(default=None, alias="from")
+    location: dict[str, float] | None = None
 
 
 class TelegramUpdate(BaseModel):

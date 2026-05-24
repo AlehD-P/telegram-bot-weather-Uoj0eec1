@@ -2,25 +2,25 @@ from __future__ import annotations
 
 
 def handle_start() -> str:
-    return (
-        "Welcome to the Telegram Bot Platform. Use /help to see available "
-        "commands and /status to check the bot state."
-    )
+    return "Welcome to the weather bot. Use /help to see how to request forecasts with /weather."
 
 
 def handle_help() -> str:
     return (
-        "Bot usage:\n"
+        "Weather bot usage:\n"
         "• /start - start or refresh your session\n"
         "• /help - show this help message\n"
-        "• /status - check bot status\n\n"
-        "You can also use the Mini App from the bot menu for the full interface."
+        "• /weather <city> - get a forecast for a city\n"
+        "• /weather - use your saved or shared location\n\n"
+        "You can also share a Telegram location to help the bot find your forecast."
     )
 
 
-def handle_status() -> str:
-    return "Bot is running."
+def handle_weather(location: str | None = None) -> str:
+    if location:
+        return f"Weather forecast for {location} is not yet connected to a provider."
+    return "Please provide a city name or share your location for a weather forecast."
 
 
 def handle_unknown() -> str:
-    return "Unknown command. Use /help for available commands."
+    return "Unknown command. Use /help for weather bot commands."
